@@ -2858,9 +2858,8 @@ static void otaArmFailReboot() {
 static void otaWaitBleQuiesceForOta(uint32_t maxWaitMs = 1200u) {
     const uint32_t started = (uint32_t)millis();
     while ((uint32_t)((uint32_t)millis() - started) < maxWaitMs) {
-        const bool ambParked = !uAmbTaskHandle || __atomic_load_n(&uAmbOtaParked, __ATOMIC_ACQUIRE);
         const bool s3Parked  = !s3xyTaskHandle || __atomic_load_n(&s3xyOtaParked, __ATOMIC_ACQUIRE);
-        if (ambParked && s3Parked) break;
+        if (s3Parked) break;
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -4256,7 +4255,7 @@ static bool resetFirmwareSettingsPreserveProfileAndBle() {
     p.end();
   }
   ultraFastBootInvalidate();
-  return resetAmbientFeatureConfig() && resetUltraFeatureKeys() && ok;
+  return resetUltraFeatureKeys() && ok;
 }
 
 static bool factoryResetAllNvs() {
@@ -5077,164 +5076,6 @@ static void httpUltraAwayParkControl(){
 }
 static void httpUltraBoardStats(){ultraWifiTouch();server.send(200,"application/json",ultraBoardStatsJson());}
 static void httpUltraBoardClear(){ultraWifiTouch();if(!ultraBoardClearLog()){server.send(503,"application/json",R"({"error":"clear-failed"})");return;}server.send(200,"application/json",ultraBoardStatsJson());}
-static void httpUltraAmbientStats(){ultraWifiTouch();server.send(200,"application/json",ultraAmbientStatsJson());}
-static void httpUltraAmbientScan(){ultraWifiTouch();uAmbScanRequested=true;server.send(200,"application/json",ultraAmbientStatsJson());}
-static void httpUltraAmbientUpdate(){
-  ultraWifiTouch();
-  bool hasEn=false, vEn=false, hasPwr=false, vPwr=false, hasRel=false, vRel=false;
-  bool hasProto=false; uint8_t vProto=0;
-  bool hasMode=false; uint8_t vMode=0;
-  bool hasCol=false; uint8_t vRgb[3]={};
-  bool hasBri=false; uint8_t vBri=70;
-  bool hasEff=false; uint8_t vEff=0x89;
-  bool hasSpd=false; uint8_t vSpd=50;
-  bool hasAp=false, vAp=true, hasNoa=false, vNoa=true;
-  bool hasAccel=false, vAccel=true, hasRegen=false, vRegen=true;
-  bool hasTrn=false, vTrn=true, hasWink=false, vWink=true;
-  bool hasGearP=false, vGearP=true, hasGearR=false, vGearR=true;
-  bool hasSlp=false, vSlp=true;
-  bool hasLegacyKd=false, vLegacyKd=true, hasLegacyGr=false, vLegacyGr=true;
-  bool hasColAp=false, hasColNoa=false, hasColAccel=false, hasColRegen=false;
-  bool hasColTurn=false, hasColWink=false, hasColGearP=false, hasColGearR=false;
-  uint8_t cAp[3]={}, cNoa[3]={}, cAccel[3]={}, cRegen[3]={};
-  uint8_t cTurn[3]={}, cWink[3]={}, cGearP[3]={}, cGearR[3]={};
-  bool doResetSyncCols=false, doUnbind=false, hasBind=false;
-  bool hasTrigPreview=false; uint8_t tpRgb[3]={};
-  char bindMac[20]={}, bindName[32]={};
-  uint8_t bindType=0;
-
-  const auto parseHex=[&](const char *key, uint8_t out[3])->bool{
-    if(!server.hasArg(key)) return false;
-    String hx=server.arg(key); hx.trim();
-    if(hx.startsWith("#")) hx.remove(0,1);
-    if(hx.length()!=6) return false;
-    char *endp=nullptr;
-    const unsigned long rgb=strtoul(hx.c_str(),&endp,16);
-    if(!endp || *endp!='\0') return false;
-    out[0]=(uint8_t)((rgb>>16)&0xFFu); out[1]=(uint8_t)((rgb>>8)&0xFFu); out[2]=(uint8_t)(rgb&0xFFu);
-    return true;
-  };
-  const auto captureTrigColor=[&](const char *key, uint8_t out[3], bool &flag){
-    if(parseHex(key,out)){ flag=true; hasTrigPreview=true; memcpy(tpRgb,out,3); }
-  };
-
-  if(server.hasArg("enabled")&&httpBoolArg("enabled",vEn)) hasEn=true;
-  if(server.hasArg("power")&&httpBoolArg("power",vPwr)) hasPwr=true;
-  if(server.hasArg("release")&&httpBoolArg("release",vRel)) hasRel=true;
-  if(server.hasArg("proto")){ vProto=(uint8_t)constrain(server.arg("proto").toInt(),0,3); hasProto=true; }
-  if(server.hasArg("mode")){ vMode=(server.arg("mode").toInt()==1)?1u:0u; hasMode=true; }
-  hasCol=parseHex("color",vRgb);
-  if(server.hasArg("bri")){ vBri=(uint8_t)constrain(server.arg("bri").toInt(),0,100); hasBri=true; }
-  if(server.hasArg("effect")){ vEff=(uint8_t)constrain(server.arg("effect").toInt(),0x80,0x9F); hasEff=true; }
-  if(server.hasArg("speed")){ vSpd=(uint8_t)constrain(server.arg("speed").toInt(),0,100); hasSpd=true; }
-  if(server.hasArg("syncAp")&&httpBoolArg("syncAp",vAp)) hasAp=true;
-  if(server.hasArg("syncNoa")&&httpBoolArg("syncNoa",vNoa)) hasNoa=true;
-  if(server.hasArg("syncAccel")&&httpBoolArg("syncAccel",vAccel)) hasAccel=true;
-  if(server.hasArg("syncRegen")&&httpBoolArg("syncRegen",vRegen)) hasRegen=true;
-  if(server.hasArg("syncTurn")&&httpBoolArg("syncTurn",vTrn)) hasTrn=true;
-  if(server.hasArg("syncWink")&&httpBoolArg("syncWink",vWink)) hasWink=true;
-  if(server.hasArg("syncGearP")&&httpBoolArg("syncGearP",vGearP)) hasGearP=true;
-  if(server.hasArg("syncGearR")&&httpBoolArg("syncGearR",vGearR)) hasGearR=true;
-  if(server.hasArg("syncSleep")&&httpBoolArg("syncSleep",vSlp)) hasSlp=true;
-  if(server.hasArg("syncKd")&&httpBoolArg("syncKd",vLegacyKd)) hasLegacyKd=true;
-  if(server.hasArg("syncGear")&&httpBoolArg("syncGear",vLegacyGr)) hasLegacyGr=true;
-  captureTrigColor("colAp",cAp,hasColAp);
-  captureTrigColor("colNoa",cNoa,hasColNoa);
-  captureTrigColor("colAccel",cAccel,hasColAccel);
-  captureTrigColor("colRegen",cRegen,hasColRegen);
-  captureTrigColor("colTurn",cTurn,hasColTurn);
-  captureTrigColor("colWink",cWink,hasColWink);
-  captureTrigColor("colGearP",cGearP,hasColGearP);
-  captureTrigColor("colGearR",cGearR,hasColGearR);
-  bool tmpResetCols=false;
-  if(server.hasArg("resetSyncColors")&&httpBoolArg("resetSyncColors",tmpResetCols)&&tmpResetCols) doResetSyncCols=true;
-  bool tmpUnbind=false;
-  if(server.hasArg("unbind")&&httpBoolArg("unbind",tmpUnbind)&&tmpUnbind) doUnbind=true;
-  if(server.hasArg("bindMac")){
-    String bm=server.arg("bindMac"); bm.trim();
-    if(bm.length()>=11 && bm.length()<sizeof(bindMac)){
-      strncpy(bindMac,bm.c_str(),sizeof(bindMac)-1);
-      String bn=server.hasArg("bindName")?server.arg("bindName"):String("LED");
-      bn.trim();
-      strncpy(bindName,bn.c_str(),sizeof(bindName)-1);
-      bindType=(uint8_t)(server.hasArg("bindType")&&server.arg("bindType").toInt()!=0?1u:0u);
-      hasBind=true;
-    }
-  }
-
-  const bool anySyncCol=hasColAp||hasColNoa||hasColAccel||hasColRegen||hasColTurn||hasColWink||hasColGearP||hasColGearR||doResetSyncCols;
-  const bool anySyncToggle=hasAp||hasNoa||hasAccel||hasRegen||hasTrn||hasWink||hasGearP||hasGearR||hasSlp||hasLegacyKd||hasLegacyGr;
-  const bool saveNeeded=hasEn||hasPwr||hasProto||hasMode||hasCol||hasBri||hasEff||hasSpd||anySyncToggle||anySyncCol||doUnbind||hasBind;
-  const bool preview=hasProto||hasMode||hasCol||hasBri||hasEff||hasSpd;
-  const bool needReconn=doUnbind||hasBind;
-  const auto apply=[&]()->bool{
-    UltraStorageGuard guard;
-    if(!guard || canMaintenanceActive())return false;
-    portENTER_CRITICAL(&uAmbMux);
-    UltraAmbientConfig next=uAmbConfig;
-    bool released=uAmbReleased;
-    portEXIT_CRITICAL(&uAmbMux);
-    if(hasEn){ next.enabled=vEn; if(vEn) released=false; }
-    if(hasPwr) next.power=vPwr;
-    if(hasRel) released=vRel;
-    if(hasProto) next.protoCfg=vProto;
-    if(hasMode) next.mode=vMode;
-    if(hasCol){ next.r=vRgb[0]; next.g=vRgb[1]; next.b=vRgb[2]; next.mode=0u; }
-    if(hasBri) next.bri=vBri;
-    if(hasEff){ next.effect=vEff; next.mode=1u; }
-    if(hasSpd) next.speed=vSpd;
-    if(hasLegacyKd){ next.syncAccel=vLegacyKd; next.syncRegen=vLegacyKd; }
-    if(hasLegacyGr){ next.syncGearP=vLegacyGr; next.syncGearR=vLegacyGr; }
-    if(hasAp) next.syncAp=vAp;
-    if(hasNoa) next.syncNoa=vNoa;
-    if(hasAccel) next.syncAccel=vAccel;
-    if(hasRegen) next.syncRegen=vRegen;
-    if(hasTrn) next.syncTurn=vTrn;
-    if(hasWink) next.syncWink=vWink;
-    if(hasGearP) next.syncGearP=vGearP;
-    if(hasGearR) next.syncGearR=vGearR;
-    if(hasSlp) next.syncSleep=vSlp;
-    if(doResetSyncCols) next.resetSyncColors();
-    if(hasColAp) memcpy(next.colAp,cAp,3);
-    if(hasColNoa) memcpy(next.colNoa,cNoa,3);
-    if(hasColAccel) memcpy(next.colAccel,cAccel,3);
-    if(hasColRegen) memcpy(next.colRegen,cRegen,3);
-    if(hasColTurn) memcpy(next.colTurn,cTurn,3);
-    if(hasColWink) memcpy(next.colWink,cWink,3);
-    if(hasColGearP) memcpy(next.colGearP,cGearP,3);
-    if(hasColGearR) memcpy(next.colGearR,cGearR,3);
-    if(doUnbind){ next.mac[0]='\0'; next.name[0]='\0'; next.addrType=0u; }
-    if(hasBind){
-      strncpy(next.mac,bindMac,sizeof(next.mac)-1); next.mac[sizeof(next.mac)-1]='\0';
-      strncpy(next.name,bindName,sizeof(next.name)-1); next.name[sizeof(next.name)-1]='\0';
-      next.addrType=bindType;
-      next.enabled=true; released=false;
-    }
-    const bool saved=!saveNeeded || ultraAmbWriteConfig(next);
-    portENTER_CRITICAL(&uAmbMux);
-    if(saveNeeded) uAmbStorageFault=!saved;
-    if(saved) {
-      uAmbConfig=next;
-      uAmbReleased=released;
-      if(hasTrigPreview){
-        uAmbTrigPreviewR=tpRgb[0]; uAmbTrigPreviewG=tpRgb[1]; uAmbTrigPreviewB=tpRgb[2];
-        uAmbTrigPreviewEnd=uint32_t(millis())+2500u;
-      } else if(preview){
-        uAmbTrigPreviewEnd=0u;
-        uAmbManualPreviewEnd=uint32_t(millis())+6000u;
-      }
-      __atomic_store_n(&uAmbForceSync,true,__ATOMIC_RELEASE);
-      if(needReconn) uAmbBleDropped=true;
-    }
-    portEXIT_CRITICAL(&uAmbMux);
-    return saved;
-  };
-  if(!apply()){
-    server.send(503,"application/json",R"({"error":"配置保存未确认，当前运行设置未改变，请重试"})");
-    return;
-  }
-  server.send(200,"application/json",ultraAmbientStatsJson());
-}
 static void httpUltraWinkWiperUpdate(){
   ultraWifiTouch();
   const String act=server.arg("action");
@@ -7293,9 +7134,6 @@ static void webTask(void *arg) {
     server.on("/api/ultra/wink-wiper/update",HTTP_POST,httpUltraWinkWiperUpdate);
     server.on("/api/ultra/away-park/stats",HTTP_GET,httpUltraAwayParkStats);
     server.on("/api/ultra/away-park/control",HTTP_POST,httpUltraAwayParkControl);
-    server.on("/api/ultra/ambient/stats",HTTP_GET,httpUltraAmbientStats);
-    server.on("/api/ultra/ambient/scan",HTTP_POST,httpUltraAmbientScan);
-    server.on("/api/ultra/ambient/update",HTTP_POST,httpUltraAmbientUpdate);
     server.on("/api/smartshift/stats",HTTP_GET,httpGearShiftStatus);
     server.on("/api/smartshift/update",HTTP_POST,httpGearShiftConfig);
     server.on("/api/fsd/stats", HTTP_GET, httpFsdSettingsStats);

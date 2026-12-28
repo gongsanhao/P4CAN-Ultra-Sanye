@@ -323,11 +323,6 @@ static BLEClient *s3xyProbeClient = nullptr;
 static BLEClient *s3xyLastCreatedClient = nullptr;
 // BLEDevice owns one scanner and deletes its last client during deinit.
 // The two task loops take turns. No SDK call or wait occurs in a spinlock.
-static void ultraAmbBeforeHostStop();
-// All ownership transitions and allocation run under P4BleLease. GATT writes
-// on a connected light use its own task while this claim protects the host.
-static bool uAmbOwnsHost=false;
-static bool ultraAmbLinkUp();
 static BLEClient *p4RetiredClient=nullptr;
 static BLEClient *p4CreateSharedClient(){
   BLEClient *client=BLEDevice::createClient();
@@ -339,7 +334,7 @@ static BLEClient *p4CreateSharedClient(){
 }
 static bool p4BleHasCapacity(BLEClient *existing=nullptr){
   if (existing && existing->isConnected()) return true;
-  unsigned links=ultraAmbLinkUp()?1:0;
+  unsigned links=0;
   for (const auto &slot:s3xyDevices)
     if(slot.client && slot.client->isConnected()) ++links;
   if(s3xyProbeClient && s3xyProbeClient->isConnected()) ++links;
@@ -1632,11 +1627,8 @@ static bool s3xyMapperInit() {
       // No clients or scans exist yet. Unregister before stopping the host;
       // the caller keeps s3xyBleInitialized false on this failure path.
       p4BleSecurityShutdown();
-      if (!uAmbOwnsHost) {
-        ultraAmbBeforeHostStop();
-        BLEDevice::deinit(false);
-        p4RetiredClient=s3xyLastCreatedClient=nullptr;
-      }
+      BLEDevice::deinit(false);
+      p4RetiredClient=s3xyLastCreatedClient=nullptr;
       return false;
     }
   }
@@ -1792,7 +1784,6 @@ static void s3xyRuntimeShutdown() {
   // pointer to BLEDevice so repeated OFF/ON cycles do not leak client objects.
   for (uint8_t n = 0; n < clientCount; n++) {
     if (clients[n] && clients[n]!=lastCreated) delete clients[n];
-    else if (clients[n] && uAmbOwnsHost) p4RetiredClient=clients[n];
   }
 
   portENTER_CRITICAL(&s3xyMux);
@@ -1815,11 +1806,8 @@ static void s3xyRuntimeShutdown() {
     // impossible. Current Arduino-ESP32 deinit(false) tears down host/controller
     // and resets its initialized flag while preserving reinitialization support.
     p4BleSecurityShutdown();
-    if (!uAmbOwnsHost) {
-      ultraAmbBeforeHostStop();
-      BLEDevice::deinit(false);
-      p4RetiredClient=s3xyLastCreatedClient=nullptr;
-    }
+    BLEDevice::deinit(false);
+    p4RetiredClient=s3xyLastCreatedClient=nullptr;
   }
 
   portENTER_CRITICAL(&s3xyMux);

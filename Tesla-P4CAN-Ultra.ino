@@ -101,7 +101,6 @@
 #include "ultra_fast_boot.h"
 #include "ultra_storage_guard.h"
 #include "ultra_board_diag.h"
-#include "ultra_ambient_ble.h"
 #include "web_api.h"
 #include "ultra_recovery.h"
 #include "can_runtime.h"
@@ -277,7 +276,6 @@ void setup() {
   ultraStrobeLoad();
   ultraDragLoad();
   ultraWinkWiperLoad();
-  ultraAmbientLoad();
   lightingSettingsLoad();
   continuousApControlLoad();
   nagCfgLoad();
@@ -401,7 +399,6 @@ void setup() {
   }
 
   P4CAN_SERIAL_PRINTLN("BOOT OK");
-  ultraAmbientStartTask();
   canUsbStartTask();
   __atomic_fetch_add(&canUsbControllerEpoch, 1U, __ATOMIC_RELAXED);
 }
