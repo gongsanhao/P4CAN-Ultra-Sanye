@@ -106,6 +106,17 @@ static inline int32_t nagPartySpeedKphX100Pure(uint16_t raw) {
   return (int32_t)raw * 8 - 4000;
 }
 
+// Auto lane-change settle window (1500 ms after ALC 9/10 completes) and
+// AP-engage settle window (2500 ms after AP transitions OFF -> ACTIVE) so
+// steering-torque injection never collides with EPAS/LDW startup (#18).
+static constexpr uint32_t NAG_AP_ENGAGE_SETTLE_MS_PURE = 2500u;
+
+static inline bool nagApEngageSettlingPure(bool apActive, uint32_t apEnteredMs,
+                                           uint32_t nowMs) {
+  if (!apActive || apEnteredMs == 0u) return false;
+  return (uint32_t)(nowMs - apEnteredMs) < NAG_AP_ENGAGE_SETTLE_MS_PURE;
+}
+
 static inline bool nagPauseAtZeroBlocksPure(bool optionEnabled, bool speedValid,
                                              bool speedFresh, uint16_t raw) {
   return optionEnabled && speedValid && speedFresh && raw == 500u;

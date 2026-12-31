@@ -48,7 +48,7 @@ static void ultraResetForCanRecovery() {
   uStrobeRunning=uStrobeHoldToRun=uStrobeTplValid=uStrobe3c2Valid=uStrobeWaitLong=false;
   uStrobeLastTxCtrValid=uStrobeLastSentPull=uStrobeNeedReleaseTx=false;
   uStrobeHumanPull249=uStrobeHumanPull3c2=false;
-  uStrobePulls=0;uStrobeNeedRxOverride=uStrobeNeedEdgeTx=false;
+  uStrobePulls=0;uStrobeNeedRxOverride=uStrobeNeedEdgeTx=uStrobeStockRxTick=false;
   portEXIT_CRITICAL(&ultraStrobeMux);
   ultraWinkStop();
   ultraRearBeltResetForCanRecovery();
@@ -68,6 +68,9 @@ static void ultraResetForCanRecovery() {
   eapNrAwaitStock=true;
   eapNrWakeConfirmPending=false;
   eapNrWakeConfirmLeft=0;
+  eapNrCabinActive=false;
+  eapNrCabinMs=0;
+  eapNrUnoccupiedSinceMs=0;
   eapNrAttemptMs=eapNrConsumedRxMs=0;
   eapNrStockMs=0;
 }

@@ -52,6 +52,7 @@ static void invalidateCanTxStateInternal(uint8_t invalidatedBusMask) {
     dasAutoLaneChangeState = 0xFF;
     dasAutoLaneChangeStateValid = false;
     dasAlcLastActiveMs = 0;
+    dasApEnteredMs = 0;
     lastDASStatusMillis = 0;
   }
   if (inv.invalidateGear) {
@@ -389,6 +390,7 @@ static void p4CanDrainExtra() {
     fsdSettingsExtra(frame,fsdEpoch,fsdMs);
     chinaRestoreEcho(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     eapNrObserve331(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdMs);
+    eapNrObserveCabin3a1(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdMs);
     sruObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     ultraDriveObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdEpoch,fsdMs);
     ultraBatteryObserve(frame.bus,frame.can_id,frame.can_dlc,frame.data,fsdMs);
@@ -534,6 +536,7 @@ static void canTaskNativeA(void* arg) {
         preheatRuntimeIngestPhysical(rxf.bus, rxf.can_id, rxf.can_dlc, rxf.data);
       if((rxf.can_id&0xc0000000UL)==0){
         ultraAwayParkObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,prefetchedRxMs[bi]);
+        eapNrObserveCabin3a1(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,prefetchedRxMs[bi]);
         lightingObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
         sruObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);
         ultraDriveObserve(rxf.bus,rxf.can_id,rxf.can_dlc,rxf.data,countryRxEpoch,prefetchedRxMs[bi]);

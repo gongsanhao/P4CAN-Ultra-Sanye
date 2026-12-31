@@ -5,6 +5,32 @@
 
 ---
 
+## `v3.48.10-Ultra` — 2027-01-01
+
+### 中文
+- **修复 `300.12` 车机在 P 挡下重启的回归问题，同时保持 OBD 常电正常休眠（#19 & #13 双赢）**（`eap_anti_restart.h` / `can_runtime.h` / `ultra_recovery.h` / `tests/ultra/startup.cpp`）：
+  - 新增 `0x3A1` 座舱活跃感知（`eapNrObserveCabin3a1()`，识别主驾在座、副驾在座或主驾车门开启，过滤热管理 mux1 帧）：
+    - **座舱有人 / 车门开启 / 非 P 挡行车时**：保持持续 `0x331` 防重启补发（P 挡 20 Hz 优先），彻底修复 `v3.48.8/9` 一刀切 15 秒窗口导致 `300.12` 车机在 P 挡重启的问题；
+    - **锁车无人关门且挂 P 挡（或休眠体检无 `0x3A1`）时**：仍严格在 **15 秒** 后完全停止主动补发并维持 3 帧唤醒确认，确保 OBD 常电车辆照常深度休眠不唤醒。
+- **扭矩免打扰新增 AP 激活后 `2.5 秒` 静默稳定窗（#18）**（`runtime_gate_pure.h` / `p4can_core_state.h` / `vehicle_logic.h` / `can_core.h` / `can_runtime.h` / `tests/ultra/runtime.cpp`）：
+  - 刚切入 AP 的前 `2.5 秒` 暂停 `0x370` 扭矩注入，避开 EPAS/DAS 车道居中与车道偏离防避初始化竞态，消除刚开 AP 偶发「车道偏离防避功能不可用」提示（不影响正常手握免打扰）。
+- **远光频闪修复 70 ms “一长二短”拍频，升级为 `100 ms` 原厂 1:1 精准同步极速档（#8）**（`ultra_strobe.h` / 仪表盘 / `tests/ultra/runtime.cpp`）：
+  - 移除会扭曲脉冲宽度的 `15 ms` 提前翻转逻辑，针对 `100 ms` 原厂 `0x249` 周期新增 **`100 ms` 1:1 逐帧同步极速档**（旧配置 `70 ms` 自动平滑迁移至 `100 ms`），彻底消除拍频“一长二短”，每一闪完全对称均匀。
+- **修正离车泊入面板误导提示文案（#17）**（仪表盘）：移除“在车机点开始再开门”的错误引导，如实标注并联线束的物理局限与单踏板推荐流程。
+- **同步发布 ESP32-C5 / ESP32-C6 双版本网页 OTA 包（`-ota.bin`）与 USB `0x0` 整包烧录固件（`-full.bin`）**。
+
+### English
+- **Fix `300.12` Parked MCU Reboots While Preserving OBD Constant-Power Sleep (#19 & #13)** (`eap_anti_restart.h`, `can_runtime.h`, `ultra_recovery.h`, `tests/ultra/startup.cpp`):
+  - Added passive `0x3A1` cabin-occupancy detection (`eapNrObserveCabin3a1()`, tracking driver/passenger presence and driver door open while ignoring thermal mux1): keeps continuous `0x331` protection (20 Hz in Park) whenever someone is in the cabin, the door is open, or the vehicle is driving, while strictly enforcing the `15 s` cap + 3-frame wake confirmation once locked/unoccupied with door closed (or during partial-wake sleep checks).
+- **Add 2.5 s Post-AP-Engage Settle Window to Torque Nag Killer (#18)** (`runtime_gate_pure.h`, `p4can_core_state.h`, `vehicle_logic.h`, `can_core.h`, `can_runtime.h`, `tests/ultra/runtime.cpp`):
+  - Pauses `0x370` steering-torque injection for the first `2500 ms` after AP transitions `OFF -> ACTIVE` so EPAS/LDW finishes initializing cleanly without triggering rare "Lane Departure Avoidance unavailable" alerts.
+- **Fix High-Beam Strobe Beat-Frequency Stutter ("1-Long, 2-Short") (#8)** (`ultra_strobe.h`, dashboards, `tests/ultra/runtime.cpp`):
+  - Removed distorting `15 ms` early-snap logic and replaced the `70 ms` preset (auto-migrated from NVS) with a mathematically symmetric **`100 ms` 1:1 stock-frame-locked sync mode** on `0x249` buses.
+- **Corrected Walk-Away Autopark Panel Guidance (#17)**: Removed misleading touchscreen-start-then-open-door instructions and documented parallel-tap limits honestly.
+- **Shipped Dual ESP32-C5 & ESP32-C6 OTA (`-ota.bin`) and USB Full-Flash (`-full.bin`, offset `0x0`) Binaries**.
+
+---
+
 ## `v3.48.9-Ultra` — 2026-12-29
 
 ### 中文

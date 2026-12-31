@@ -71,6 +71,7 @@ static uint32_t          uStrobe3c2LastTxMs = 0;
 
 static volatile bool     uStrobeNeedEdgeTx = false;
 static volatile bool     uStrobeNeedRxOverride = false;
+static volatile bool     uStrobeStockRxTick = false;
 
 // Human input state (tracked separately per source so idle 0x249 never cancels 0x3C2 hold)
 static bool              uStrobeHumanPull249 = false;
@@ -129,6 +130,9 @@ static void ultraStrobeLoad() {
   if (mode > 2) mode = 0;
   if (sec != 0 && (sec < 2 || sec > 15)) sec = 0;
   if (half < 40 || half > 250) half = 110;
+  // Migrate legacy 70 ms setting (beats against 100 ms 0x249 -> uneven 1-long-2-short)
+  // to beat-free 100 ms 1:1 stock-locked sync mode (#8).
+  if (half == 70) half = 100;
   portENTER_CRITICAL(&ultraStrobeMux);
   uStrobeAuth = on;
   uStrobeMode = mode;
@@ -144,6 +148,7 @@ static inline void ultraStrobeDisarmLocked(bool emitRelease) {
   uStrobeHoldToRun = false;
   uStrobeNeedEdgeTx = false;
   uStrobeNeedRxOverride = false;
+  uStrobeStockRxTick = false;
   uStrobePulls = 0;
   uStrobeWaitLong = false;
   if (emitRelease && wasPull && !humanHolding) {
@@ -211,6 +216,7 @@ static inline void ultraStrobeFeedGestureLocked(bool pulled, bool prevPulled,
   // If currently strobing on this path and stock disagrees with desired level,
   // arm an immediate stock-synchronized override frame!
   if (uStrobeRunning && uStrobePath3c2 == is3c2) {
+    if (!is3c2) uStrobeStockRxTick = true;
     if ((uStrobePullHigh && !pulled) || (!uStrobePullHigh && pulled)) {
       uStrobeNeedRxOverride = true;
     }
@@ -388,13 +394,17 @@ static void ultraStrobeTick() {
       } else {
         const uint16_t halfMs = uStrobeHalfMs;
         const uint32_t levelAge = uStrobeLevelMs ? (uint32_t)(now - uStrobeLevelMs) : halfMs;
-        // Phase-lock near-edge stock overrides (within 15 ms of the next flip)
-        // directly to the next half-cycle so fast 70 ms strobe never emits a
-        // 10 ms stale-level spike right before flipping on 100 ms 0x249 cars.
-        const bool nearEdgeOverride = uStrobeNeedRxOverride && uStrobeLevelMs != 0u &&
-                                      levelAge + 15u >= halfMs;
-        if (uStrobeLevelMs == 0 || levelAge >= halfMs || nearEdgeOverride) {
-          if (uStrobeLevelMs != 0) uStrobePullHigh = !uStrobePullHigh;
+        // On 0x249 (100 ms stock period), 100 ms mode locks 1:1 to each stock RX
+        // frame so every ON/OFF pulse is mathematically symmetric with zero beat
+        // frequency ("一长二短", #8). Other periods use a pure timer with no early snap.
+        const bool sync100 = (!uStrobePath3c2 && halfMs == 100u);
+        const bool stockTick = uStrobeStockRxTick;
+        uStrobeStockRxTick = false;
+        const bool flipNow = (uStrobeLevelMs == 0u) ||
+            (sync100 ? ((stockTick && levelAge >= 75u) || levelAge >= 130u)
+                     : (levelAge >= halfMs));
+        if (flipNow) {
+          if (uStrobeLevelMs != 0u) uStrobePullHigh = !uStrobePullHigh;
           uStrobeLevelMs = now ? now : 1u;
           uStrobeNeedEdgeTx = true;
         }

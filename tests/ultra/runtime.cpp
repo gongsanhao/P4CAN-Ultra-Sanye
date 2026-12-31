@@ -24,6 +24,8 @@ bool sruCarValid=true,sruStockValid=true,sruGoalValid=true;
 uint32_t sruCarEpoch=1,sruStockEpoch=1,eapNrStockMs=1;
 bool eapNrAwaitStock=false,eapNrWakeConfirmPending=false;
 uint8_t eapNrWakeConfirmLeft=0;
+bool eapNrCabinActive=false;
+uint32_t eapNrCabinMs=0,eapNrUnoccupiedSinceMs=0;
 uint32_t eapNrAttemptMs=0,eapNrConsumedRxMs=0;
 #include "ultra_recovery.h"
 static void sample(bool ready=true,int gear=4,bool parked=false) {
@@ -415,21 +417,25 @@ int main(){
  assert(!uStrobeRunning);
  ultraStrobeTick();
  assert(countTx==4 && lastTxFrame.can_id==0x3C2 && (lastTxFrame.data[5]&0xC0u)==0x00u);
- // 13f. Issue #8 70 ms near-edge phase-lock: stock 0x249 arriving <=15 ms before edge flips cleanly instead of double-TX stutter
- yl=false; activeVehicleProfile=5; ultraResetForCanRecovery(); rc=0; tmMs=600000; countTx=0; uStrobeHalfMs=70;
+ // 13f. Issue #8: 100 ms beat-free 1:1 stock-locked strobe on 100 ms 0x249 bus (symmetric ON/OFF every stock frame!)
+ yl=false; activeVehicleProfile=5; ultraResetForCanRecovery(); rc=0; tmMs=600000; countTx=0; uStrobeHalfMs=100;
  ultraStrobeObserve(P4_BODY,0x249,4,s249,tmMs);
  ultraStrobeSetRunning(true); ultraStrobeTick(); // t=600000 ON
  assert(countTx==1 && uStrobePullHigh && ((lastTxFrame.data[1]>>4)&3u)==1u);
- // Stock 0x249 arrives at +60 ms (only 10 ms before 70 ms edge) -> phase-locks immediately to OFF
- tmMs+=60; ultraStrobeObserve(P4_BODY,0x249,4,s249,tmMs); ultraStrobeTick();
+ // Stock 0x249 arrives every 100 ms -> flips cleanly ON->OFF->ON->OFF with zero beat distortion
+ tmMs+=100; ultraStrobeObserve(P4_BODY,0x249,4,s249,tmMs); ultraStrobeTick();
  assert(countTx==2 && !uStrobePullHigh && ((lastTxFrame.data[1]>>4)&3u)==0u);
- // 10 ms later (at old 70 ms mark): must NOT double-flip!
- tmMs+=10; ultraStrobeTick();
- assert(countTx==2 && !uStrobePullHigh);
- // Next full 70 ms from phase-locked edge flips cleanly back to ON
- tmMs+=60; ultraStrobeTick();
+ tmMs+=100; ultraStrobeObserve(P4_BODY,0x249,4,s249,tmMs); ultraStrobeTick();
  assert(countTx==3 && uStrobePullHigh && ((lastTxFrame.data[1]>>4)&3u)==1u);
+ tmMs+=100; ultraStrobeObserve(P4_BODY,0x249,4,s249,tmMs); ultraStrobeTick();
+ assert(countTx==4 && !uStrobePullHigh && ((lastTxFrame.data[1]>>4)&3u)==0u);
  uStrobeHalfMs=110;
+
+ // 13g. Issue #18: Nag AP-engage 2.5 s settle window prevents LDW-unavailable race right when AP turns on
+ assert(!nagApEngageSettlingPure(false, 1000u, 1500u));
+ assert(nagApEngageSettlingPure(true, 1000u, 1000u));
+ assert(nagApEngageSettlingPure(true, 1000u, 3499u));
+ assert(!nagApEngageSettlingPure(true, 1000u, 3500u));
 
  // 14. Rear Seatbelt Reminder Suppression (0x3C2 mux0 rear occupancy ON->OFF, preserves front & mux1)
  ultraResetForCanRecovery();

@@ -77,9 +77,9 @@ int main(){
  assert(countTx==before+1);
  String awakeJson; eapNrStatsAppend(awakeJson);
  assert(awakeJson.find("\"gate\":1")!=String::npos && awakeJson.find("\"gateName\":\"stock\"")!=String::npos);
- // Issue #13: Even while parked with ongoing 1 Hz stock 0x331, proactive replay MUST stop after 15 s
- // so OBD-powered modules never keep the car awake indefinitely!
- gateParked=true;
+ // Issue #13 + #19 dual test:
+ // (a) Parked & unoccupied (no 0x3A1 or driverPresent=0 & door closed): stops after 15 s (OBD sleeps cleanly!)
+ gateParked=true; eapNrCabinActive=false; eapNrCabinMs=0; eapNrUnoccupiedSinceMs=0;
  for(int s=0;s<16;s++){
    tmMs+=1000; p4CanLastRxMs[P4_CHASSIS]=tmMs;
    eapNrObserve331(P4_CHASSIS,0x331,6,stock,tmMs);
@@ -87,7 +87,29 @@ int main(){
  }
  before=countTx;
  for(int i=0;i<40;i++){tmMs+=50;p4CanLastRxMs[P4_CHASSIS]=tmMs;eapNrTick();}
- assert(countTx==before); // 0 proactive frames after 15 s window expires!
+ assert(countTx==before); // 0 proactive frames after 15 s window when unoccupied!
+ // (b) Issue #19: Driver sitting in car in P gear (0x3A1 driverPresent=1): continuous 20 Hz protection past 15 s!
+ uint8_t occ3a1[8]={0x80,0x00,0x00,0xC0,0x00,0x00,0x02,0x00}; // driverPresent=1, door CLOSED
+ for(int s=0;s<20;s++){
+   tmMs+=1000; p4CanLastRxMs[P4_CHASSIS]=tmMs;
+   eapNrObserve331(P4_CHASSIS,0x331,6,stock,tmMs);
+   eapNrObserveCabin3a1(P4_BODY,0x3A1,8,occ3a1,tmMs);
+   eapNrTick();
+ }
+ before=countTx;
+ for(int i=0;i<20;i++){tmMs+=50;p4CanLastRxMs[P4_CHASSIS]=tmMs;eapNrObserveCabin3a1(P4_BODY,0x3A1,8,occ3a1,tmMs);eapNrTick();}
+ assert(countTx-before>=18); // active 20 Hz protection while driver is in cabin!
+ // (c) Driver exits & closes door (driverPresent=0, door CLOSED): stops cleanly after 15 s so OBD car sleeps!
+ uint8_t empty3a1[8]={0x00,0x00,0x00,0x80,0x00,0x00,0x02,0x00}; // driverPresent=0, door CLOSED
+ for(int s=0;s<16;s++){
+   tmMs+=1000; p4CanLastRxMs[P4_CHASSIS]=tmMs;
+   eapNrObserve331(P4_CHASSIS,0x331,6,stock,tmMs);
+   eapNrObserveCabin3a1(P4_BODY,0x3A1,8,empty3a1,tmMs);
+   eapNrTick();
+ }
+ before=countTx;
+ for(int i=0;i<40;i++){tmMs+=50;p4CanLastRxMs[P4_CHASSIS]=tmMs;eapNrObserveCabin3a1(P4_BODY,0x3A1,8,empty3a1,tmMs);eapNrTick();}
+ assert(countTx==before); // 0 proactive frames 15 s after walking away!
  // Summon Range Unlock (0x309 -> 0x3DB) must work on P4_CHASSIS even if BODY/PARTY are asleep
  p4CanOnline[P4_BODY]=0; p4CanOnline[P4_PARTY]=0; p4CanOnline[P4_CHASSIS]=1;
  assert(sruSetEnabled(true));

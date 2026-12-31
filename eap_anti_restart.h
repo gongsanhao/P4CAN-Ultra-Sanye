@@ -35,6 +35,9 @@ static volatile uint32_t eapNrAttemptMs=0, eapNrConsumedRxMs=0;
 static volatile bool eapNrAwaitStock=false;
 static volatile bool eapNrWakeConfirmPending=false;
 static volatile uint8_t eapNrWakeConfirmLeft=0;
+static volatile bool eapNrCabinActive=false;
+static volatile uint32_t eapNrCabinMs=0;
+static volatile uint32_t eapNrUnoccupiedSinceMs=0;
 static bool eapNrContinuousRx=false;
 static volatile int16_t  eapNrLastErr = 0;
 static volatile uint32_t eapNrArmedMs = 0;
@@ -188,6 +191,43 @@ static int64_t eapNrStartUs=0;
 static volatile uint32_t uBootPrimeUs=0;
 static volatile bool uBootPrimeRecorded=false;
 
+// Passive cabin-occupancy observer on 0x3A1 (VCFRONT_vehicleStatus, driver mux):
+//   d[0] bit7 = VCFRONT_driverPresent, d[1] bit0 = VCFRONT_passengerPresent,
+//   d[3] bit7 = VCFRONT_driverDoorStatus (1=CLOSED, 0=OPEN).
+// Distinguishes an occupied/door-open parked vehicle (needs continuous P-gear
+// 0x331 protection on 300.12, #19) from a locked unoccupied vehicle entering
+// sleep on OBD constant power (strict 15 s cap, #13).
+static void eapNrObserveCabin3a1(uint8_t bus, uint32_t id, uint8_t dlc,
+                                 const uint8_t *data, uint32_t ms) {
+  (void)bus;
+  if (id != 0x3A1u || dlc != 8u || !data) return;
+  // Ignore thermal/alternate mux1 frames (d[1..3] == 0xFF)
+  if (data[1] == 0xFFu && data[2] == 0xFFu && data[3] == 0xFFu) return;
+  const uint8_t lo = (uint8_t)(data[6] & 0x0Fu);
+  if (lo != 2u && !((data[0] & 0x01u) == 0u && lo <= 3u)) return;
+  const uint32_t stamp = ms ? ms : 1u;
+  const bool driverPresent = (data[0] & 0x80u) != 0u;
+  const bool passPresent   = (data[1] & 0x01u) != 0u;
+  const bool doorOpen      = (data[3] & 0x80u) == 0u;
+  const bool active = driverPresent || passPresent || doorOpen;
+  if (active) {
+    eapNrCabinActive = true;
+    eapNrUnoccupiedSinceMs = 0u;
+  } else {
+    if (eapNrCabinActive || eapNrUnoccupiedSinceMs == 0u) {
+      eapNrUnoccupiedSinceMs = stamp;
+    }
+    eapNrCabinActive = false;
+  }
+  eapNrCabinMs = stamp;
+}
+
+static inline bool eapNrCabinIsLive(uint32_t now) {
+  return eapNrCabinMs != 0u &&
+         ((uint32_t)(now - eapNrCabinMs) <= 3000u) &&
+         eapNrCabinActive;
+}
+
 // Called next to chinaRestoreEcho() for every stock 0x331, on both CAN paths.
 static void eapNrObserve331(uint8_t bus, uint32_t id, uint8_t dlc,
                             const uint8_t *data, uint32_t ms) {
@@ -247,17 +287,20 @@ static void eapNrObserve331(uint8_t bus, uint32_t id, uint8_t dlc,
   portEXIT_CRITICAL(&serviceSettingsMux);
 }
 
-// Preserve a strictly bounded burst window (10 s max pre-0x331 blind boot
-// prime, 15 s max after armed stock 0x331). Once the burst completes, stop
-// unsolicited periodic TX completely so parked OBD/12V vehicles sleep cleanly;
-// reactive chinaRestoreEcho() continues echoing every live stock 0x331 in <1 ms.
+// Preserve full 0x331 protection while the vehicle is driving (!gateParked) or
+// while the cabin is occupied / door open (prevents 300.12 P-gear MCU reboots,
+// #19). Once parked AND unoccupied with door closed (or during partial-wake
+// sleep checks without 0x3A1), strictly cap unsolicited bursts at 15 s (10 s
+// pre-0x331 boot blind) so OBD constant-power vehicles sleep cleanly (#13).
 static bool eapNrWindowActive(uint32_t now, uint32_t rx) {
   if (activeProfileIsYl() || !rx || uint32_t(now-rx)>EAP_NR_PERIOD_MS ||
       eapNrAwaitStock || canUsbPassive() || canTxAdministrativeHold) return false;
   if (eapNrStockMs) {
     if (eapNrWakeConfirmPending) return false;
     if (uint32_t(now-eapNrStockMs)>EAP_NR_STOCK_FRESH_MS) return false;
-    return !eapNrArmedMs || uint32_t(now-eapNrArmedMs)<EAP_NR_WINDOW_MS;
+    if (!gateParked || eapNrCabinIsLive(now)) return true;
+    const uint32_t refMs = eapNrUnoccupiedSinceMs ? eapNrUnoccupiedSinceMs : eapNrArmedMs;
+    return !refMs || uint32_t(now-refMs)<EAP_NR_WINDOW_MS;
   }
   return !eapNrArmedMs || uint32_t(now-eapNrArmedMs)<EAP_NR_BOOT_BLIND_MS;
 }
@@ -274,7 +317,8 @@ static void eapNrTick() {
     eapNrConsumedRxMs=rx;
   } else if (!eapNrContinuousRx || uint32_t(now-rx)>=EAP_NR_PERIOD_MS) return;
   const uint32_t elapsed=eapNrArmedMs ? uint32_t(now-eapNrArmedMs) : 0u;
-  const uint32_t periodMs = (elapsed < EAP_NR_FAST_WINDOW_MS)
+  const bool parkedFast = gateParked && eapNrCabinIsLive(now);
+  const uint32_t periodMs = (elapsed < EAP_NR_FAST_WINDOW_MS || parkedFast)
       ? EAP_NR_FAST_PERIOD_MS : EAP_NR_PERIOD_MS;
   if (eapNrAttemptMs && uint32_t(now-eapNrAttemptMs)<periodMs) return;
   // Throttle failed attempts too, including lock contention and TX backpressure.

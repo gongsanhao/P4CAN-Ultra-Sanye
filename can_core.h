@@ -1930,18 +1930,25 @@ static void nagProcessNativeAFrame(const struct CanFrame& rxf) {
     return;
   }
 
-  // Suspend steering-torque injection during active automatic lane changes
-  // (ALC 9/10) plus a short lane-centering settle window so injected torque
-  // never fights EPAS steering and triggers an Autopilot driver-override abort.
+  // Suspend steering-torque injection during the initial 2.5 s after AP
+  // engages (lets EPAS/LDW finish initializing cleanly, #18) and during active
+  // automatic lane changes (ALC 9/10) plus a 1.5 s lane-centering settle window.
   if (!ignoreApState) {
     bool alcValidNow = false;
     uint8_t alcStateNow = 0xFF;
     uint32_t alcLastActiveNow = 0;
+    uint32_t apEnteredNow = 0;
     portENTER_CRITICAL(&stateMux);
     alcValidNow = dasAutoLaneChangeStateValid;
     alcStateNow = dasAutoLaneChangeState;
     alcLastActiveNow = dasAlcLastActiveMs;
+    apEnteredNow = dasApEnteredMs;
     portEXIT_CRITICAL(&stateMux);
+    if (nagApEngageSettlingPure(apActiveForNag, apEnteredNow, nowMs)) {
+      if (modeNow == MODE_H) nagHumanRuntimeReset(false);
+      nagDiagRecordSkip(NAG_SKIP_BOOT_DELAY, nowMs);
+      return;
+    }
     if (nagLaneChangeBlocksPure(alcValidNow, alcStateNow, alcLastActiveNow, nowMs)) {
       if (modeNow == MODE_H) nagHumanRuntimeReset(false);
       nagDiagRecordSkip(NAG_SKIP_LANE_CHANGE, nowMs);

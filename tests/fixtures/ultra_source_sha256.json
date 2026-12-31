@@ -1,25 +1,26 @@
 {
-  "version": "v3.48.9-Ultra",
+  "version": "v3.48.10-Ultra",
   "parent": "3fa1004137e022a78802420d0769e208669da374",
   "files": {
-    "@sketch": "6711c7d98b1b4e48fdd6c16426eefec17a926b1dcf13790c24b41b66f575e657",
+    "@sketch": "6e459e9b30229cfdbadaf63283a4b29a02109d25545a92a1e441f4dfe48ee6f7",
     "auto_blinker_pure.h": "3ab9e31d08d10774ba297b6ca375b574732f2a5b84ad1a1368e930067c04a611",
-    "can_core.h": "82a60b4488d0debb918e5be843f123b715481b9ffb316088e1f7932dd99b5e5a",
+    "can_core.h": "a55d5a73cba6a4a6f030a9cc3e8dd726600448102bdde32527d4b2b3c70f55c6",
     "can_research_capture.h": "ff021185a286c6d6c465c010b057c1cc033bfc36f2390106be2976f7b69de53e",
-    "can_runtime.h": "d9c42fcf32aa5876e7830f382d3a6c30cc089c98439e49599c9a5a9fc57afeb7",
+    "can_runtime.h": "c787dbd085c3edfce58b1bb16ba18a9a0a0a4b537f80c09db871768aa0768422",
     "can_usb_logger.h": "e22987862678a3434e2b72fca759b2c935fdc7eb7485d7ff7ca021613619fef4",
     "nvs_keep_ble_reset_pure.h": "ca71b32ec3ca1c24c7c668799a25248962b73a87a469b20b494105dc5147c660",
     "p4can_forward.h": "4dbb600907fb4507b43ce15edca276f9b50e010cfcf93531e92ffc4af5e2534a",
     "pin_config.h": "6806758d931d71bc307fa50d9bcde9d847ee10f7cea118dea7cd03528b0796d8",
     "preheat_pure.h": "a566fa91cdb0021a931066c8cc0f414d2b49efb9e92964220355c8df5852a8eb",
     "s3xy_ble.h": "6fd140b73163ab484983c294bad0811441bd9a7f49e73404c81233a0df3cfdcd",
-    "vehicle_logic.h": "91c44d12a299c2b344367d26dbb4b1e010a54a67642d38761f4f7bf179ed351a",
+    "vehicle_logic.h": "e4f892f1e99758f214e5d4fcfb6f2a98fff965385b32362bca64b5ae40c9af78",
     "web_api.h": "c7adecb1f728053ddb9a6b65d8d9644b5c03888da69b4eeaf9281d15583d55cf"
   },
-  "previousVersion": "v3.48.8-Ultra",
+  "previousVersion": "v3.48.9-Ultra",
   "previousDigests": {
-    "@sketch": "38b86453417693fc90179359c0d3b25b06dc01fbcb61eca05b2da593fc22bf56",
-    "can_runtime.h": "ffe6bfc076b91edf8fc37166f3a59b34b35539f5323c6c36f78539a36587b3ed",
-    "web_api.h": "d78cef82da2ef2c4bdf93565ffba60e88d8c32a3979231eee598bb8effe8d7c8"
+    "@sketch": "6711c7d98b1b4e48fdd6c16426eefec17a926b1dcf13790c24b41b66f575e657",
+    "can_core.h": "82a60b4488d0debb918e5be843f123b715481b9ffb316088e1f7932dd99b5e5a",
+    "can_runtime.h": "d9c42fcf32aa5876e7830f382d3a6c30cc089c98439e49599c9a5a9fc57afeb7",
+    "vehicle_logic.h": "91c44d12a299c2b344367d26dbb4b1e010a54a67642d38761f4f7bf179ed351a"
   }
 }

@@ -3,7 +3,7 @@
 > **Freedom404** · Developer: **lipanlp**
 > 基于 **ESP32-P4 + 3× SN65HVD230（原生三路 TWAI CAN）** 的特斯拉车控、行车仪表与辅助驾驶增强固件。
 
-当前版本：**`v3.48.9-Ultra`**　｜　[更新日志 (CHANGELOG)](CHANGELOG.md) · [中文离线演示](zh-CN/dashboard_demo.zh-CN.html) · [Releases 下载](https://github.com/lipanlp/Tesla-P4CAN-Ultra/releases)
+当前版本：**`v3.48.10-Ultra`**　｜　[更新日志 (CHANGELOG)](CHANGELOG.md) · [中文离线演示](zh-CN/dashboard_demo.zh-CN.html) · [Releases 下载](https://github.com/lipanlp/Tesla-P4CAN-Ultra/releases)
 
 ---
 
@@ -59,14 +59,14 @@
 ## 快速上手与固件刷写
 
 ### 1. 直接网页 OTA 升级（推荐）
-- **最新正式版（离车泊入 100 Hz 吞帧根因修复与 40 ms 保活加固 + Wi-Fi 11 dBm 降温/挂 D/R 自动休眠双开关 + 后排安全带抑制三座开关）**：
-  - **ESP32-C5 版（OTA）**：[firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C5-ota.bin](firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C5-ota.bin)（适用于 **ESP32-P4 REV3.X + ESP32-C5 / 32 MB Flash**）
-  - **ESP32-C6 版（OTA）**：[firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C6-ota.bin](firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C6-ota.bin)（适用于 **ESP32-P4 REV3.X + ESP32-C6 / 32 MB Flash**）
+- **最新正式版（座舱活跃感知修复 300.12 P 挡重启兼顾 OBD 休眠 + AP 开启 2.5s 静默防车道偏离告警 + 远光 100 ms 同步去拍频）**：
+  - **ESP32-C5 版（OTA）**：[firmware/Tesla-P4CAN-Ultra-v3.48.10-zhCN-C5-ota.bin](firmware/Tesla-P4CAN-Ultra-v3.48.10-zhCN-C5-ota.bin)（适用于 **ESP32-P4 REV3.X + ESP32-C5 / 32 MB Flash**）
+  - **ESP32-C6 版（OTA）**：[firmware/Tesla-P4CAN-Ultra-v3.48.10-zhCN-C6-ota.bin](firmware/Tesla-P4CAN-Ultra-v3.48.10-zhCN-C6-ota.bin)（适用于 **ESP32-P4 REV3.X + ESP32-C6 / 32 MB Flash**）
 - **USB 串口首次/救砖整包固件（`0x0` 单文件烧录）**：可在 [GitHub Releases](https://github.com/lipanlp/Tesla-P4CAN-Ultra/releases) 下载对应版本的 `*-C5-full.bin` / `*-C6-full.bin`，使用 `esptool` 或 ESP Flash Download Tool / 网页烧录工具直接从偏移 **`0x0`** 一次刷入（已合并 Bootloader + 分区表 + `boot_app0` + 主程序）：
   ```bash
-  esptool.py --chip esp32p4 --baud 460800 write_flash 0x0 Tesla-P4CAN-Ultra-v3.48.9-zhCN-C6-full.bin
+  esptool.py --chip esp32p4 --baud 460800 write_flash 0x0 Tesla-P4CAN-Ultra-v3.48.10-zhCN-C6-full.bin
   ```
-- **历史对照包**：[v3.48.8 C5](firmware/Tesla-P4CAN-Ultra-v3.48.8-zhCN-C5-ota.bin) · [v3.48.8 C6](firmware/Tesla-P4CAN-Ultra-v3.48.8-zhCN-C6-ota.bin) · [v3.48.7 C5](firmware/Tesla-P4CAN-Ultra-v3.48.7-zhCN-C5-ota.bin) · [v3.48.7 C6](firmware/Tesla-P4CAN-Ultra-v3.48.7-zhCN-C6-ota.bin)
+- **历史对照包**：[v3.48.9 C5](firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C5-ota.bin) · [v3.48.9 C6](firmware/Tesla-P4CAN-Ultra-v3.48.9-zhCN-C6-ota.bin) · [v3.48.8 C5](firmware/Tesla-P4CAN-Ultra-v3.48.8-zhCN-C5-ota.bin) · [v3.48.8 C6](firmware/Tesla-P4CAN-Ultra-v3.48.8-zhCN-C6-ota.bin)
 - **刷写步骤**：
   1. 车辆挂 P 挡，手机连接模块默认热点 `P4-CAN-XXXX`；
   2. 浏览器访问 `http://192.168.4.1`；
