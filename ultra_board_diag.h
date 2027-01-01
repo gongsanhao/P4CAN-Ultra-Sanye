@@ -176,7 +176,7 @@ static void ultraBoardSampleTempNow() {
       err = temperature_sensor_get_celsius(uTempHandle, &celsius);
     }
   }
-  if (err != ESP_OK || !isfinite(celsius) || celsius < -40.0f || celsius > 130.0f) {ultraBoardTempUnavailable();return;}
+  if (err != ESP_OK || !std::isfinite(celsius) || celsius < -40.0f || celsius > 130.0f) {ultraBoardTempUnavailable();return;}
 
   const int16_t tX10 = (int16_t)lroundf(celsius * 10.0f);
   portENTER_CRITICAL(&uBoardMux);
