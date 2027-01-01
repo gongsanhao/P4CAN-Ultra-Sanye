@@ -907,7 +907,7 @@ body.p4-2027 #homeHeatTarget{position:absolute;inset:0;width:100%;height:100%;di
 .aPins{flex:1 1 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-content:space-evenly;row-gap:clamp(10px,1.8dvh,22px);column-gap:4px;margin:0 -6px 0}
 body.p4-2027 .aPins button{display:flex;flex-direction:column;align-items:center;gap:6px;line-height:16px;font-size:12.5px;font-weight:520;text-align:center;min-width:0;padding:2px 0;background:none;border:0;border-radius:0}
 .aPins button{--tone:#2865eb}
-.aPins [data-go=ambient]{--tone:#8353e8}
+.aPins [data-go=lamp]{--tone:#8353e8}
 .aPins [data-go=timer]{--tone:#d85874}
 .aPins [data-go=lab]{--tone:#008a85}
 .aPins [data-go=heat]{--tone:#ed701e}
@@ -2325,8 +2325,8 @@ const categoryPins=new Map([
   ['lab',{title:'进阶功能设置',icon:'FlaskConical'}]
 ]);
 const pinInfo=id=>categoryPins.get(id)||entryRows.get(id).dataset;
-const defaultPins=['ambient','timer','assist','lab','drive','wink','strobe','park'];
-const pinnable=['assist','lab','hud','heat','ambient','drive','wink','strobe','park','range','buttons','battery','timer','lamp','can','board','sleep','wireless','diag','capture','pedal','blink','apmode','nag','tlssc','vision','continuous','fsd','ulc','lane','shift','r79','service','ota'];
+const defaultPins=['lamp','timer','assist','lab','drive','wink','strobe','park'];
+const pinnable=['assist','lab','hud','heat','drive','wink','strobe','park','range','buttons','battery','timer','lamp','can','board','sleep','wireless','diag','capture','pedal','blink','apmode','nag','tlssc','vision','continuous','fsd','ulc','lane','shift','r79','service','ota'];
 const shortPins={assist:'自动驾驶',lab:'进阶设置',drive:'动力模式',wink:'眨眼雨刮',strobe:'远光频闪',park:'离车泊入',range:'无限召唤',shift:'智能换挡',r79:'R79 模式',service:'服务模式',ota:'固件更新',sleep:'Wi-Fi 休眠',wireless:'无线连接',diag:'诊断恢复',capture:'研究记录',blink:'转向灯',apmode:'AP 回收',nag:'NAG 提醒',tlssc:'信号灯',vision:'视觉限速',continuous:'AP 恢复',fsd:'FSD 显示',ulc:'变道',lane:'自动变道'};
 const aSheet=$('aSheet');
 let deviceOrigin='home', draftPins=[], savedPins=[], lastPinLayout='', sheetOrigin=null;
